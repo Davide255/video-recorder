@@ -107,15 +107,11 @@ public class VideoRecorderPlugin extends Plugin {
         if (fancyCamera.hasPermission()) {
             if (getCall() != null) {
                 getCall().resolve();
-            } else if (savedLastCall != null) {
-                savedLastCall.resolve();
             }
             startCamera();
         } else {
             if (getCall() != null) {
                 getCall().reject("");
-            } else if (savedLastCall != null) {
-                savedLastCall.reject("");
             }
         }
     }
@@ -164,6 +160,38 @@ public class VideoRecorderPlugin extends Plugin {
     @Override
     public void load() {
         super.load();
+        instance = this;
+    }
+
+    // The host activity gets the key events, not the plugin, so it hands them over through here.
+    private static VideoRecorderPlugin instance;
+    private static boolean volumeCapture = false;
+
+    @PluginMethod()
+    public void setVolumeButtonCapture(PluginCall call) {
+        volumeCapture = Boolean.TRUE.equals(call.getBoolean("enabled", false));
+        JSObject result = new JSObject();
+        result.put("supported", true);
+        call.resolve(result);
+    }
+
+    /**
+     * Call from the activity's `dispatchKeyEvent`. Returns true when the key was a volume button
+     * taken over by `setVolumeButtonCapture`, meaning the activity must not pass it on (that is
+     * what keeps the volume unchanged).
+     */
+    public static boolean handleVolumeKey(android.view.KeyEvent event) {
+        int code = event.getKeyCode();
+        if (!volumeCapture || instance == null
+                || (code != android.view.KeyEvent.KEYCODE_VOLUME_UP
+                        && code != android.view.KeyEvent.KEYCODE_VOLUME_DOWN)) {
+            return false;
+        }
+        // One event per press: not on the key's auto-repeat, and on its release.
+        if (event.getAction() == android.view.KeyEvent.ACTION_UP) {
+            instance.notifyListeners("onVolumeButton", new JSObject());
+        }
+        return true;
     }
 
     @PluginMethod()

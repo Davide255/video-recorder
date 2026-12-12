@@ -81,6 +81,23 @@ export interface VideoRecorderPlugin {
    * Resolves either way: cancelling when nothing is running is not an error.
    */
   cancelEdit(): Promise<void>;
+  /**
+   * Takes over the hardware volume buttons: while enabled a press fires `onVolumeButton` and does
+   * not change the volume (nor show the system volume HUD). Meant for a camera screen, where the
+   * buttons act as a shutter; always disable it when leaving.
+   *
+   * iOS: needs iOS 17.2 (`AVCaptureEventInteraction`); on older versions `supported` is false and
+   * the buttons keep their default behaviour. Android: handled by the host activity, which must
+   * forward key events to `VideoRecorderPlugin.handleVolumeKey()`.
+   */
+  setVolumeButtonCapture(options: { enabled: boolean }): Promise<{ supported: boolean }>;
+  /**
+   * Fired once per press of a volume button while `setVolumeButtonCapture()` is enabled.
+   */
+  addListener(
+    eventName: 'onVolumeButton',
+    listenerFunc: () => void,
+  ): Promise<PluginListenerHandle>;
   addListener(
     eventName: 'onVolumeInput',
     listenerFunc: (event: { value: number }) => void,

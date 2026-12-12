@@ -272,4 +272,9 @@ export class VideoRecorderWeb extends WebPlugin implements VideoRecorderPlugin {
 		// Nothing can be running, editVideo() is not implemented here.
 		return Promise.resolve();
 	}
+
+	setVolumeButtonCapture(): Promise<{ supported: boolean }> {
+		// A browser cannot take over the volume buttons.
+		return Promise.resolve({ supported: false });
+	}
 }

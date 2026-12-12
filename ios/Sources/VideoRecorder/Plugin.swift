@@ -1,5 +1,6 @@
 import Foundation
 import AVFoundation
+import AVKit
 import Capacitor
 import UniformTypeIdentifiers
 
@@ -191,6 +192,7 @@ public class VideoRecorder: CAPPlugin, AVCaptureFileOutputRecordingDelegate, AVC
         CAPPluginMethod(name: "editVideo", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "generateThumbnail", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "cancelEdit", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "setVolumeButtonCapture", returnType: CAPPluginReturnPromise),
     ]
 
     var capWebView: WKWebView!
@@ -1412,6 +1414,42 @@ public class VideoRecorder: CAPPlugin, AVCaptureFileOutputRecordingDelegate, AVC
         self._isFlashEnabled = false
         self.applyTorchState()
         call.resolve()
+    }
+
+    /// An `AVCaptureEventInteraction` (iOS 17.2+), kept as `AnyObject` because stored properties
+    /// cannot carry an availability attribute.
+    private var volumeInteraction: AnyObject?
+
+    @objc func setVolumeButtonCapture(_ call: CAPPluginCall) {
+        let enabled = call.getBool("enabled") ?? false
+        DispatchQueue.main.async {
+            guard #available(iOS 17.2, *) else {
+                call.resolve(["supported": false])
+                return
+            }
+            guard let webView = self.bridge?.webView else {
+                call.resolve(["supported": false])
+                return
+            }
+            if enabled {
+                if self.volumeInteraction == nil {
+                    // The interaction owns the buttons while it is on a visible view, which also
+                    // stops the volume from changing. One event per press: act on its end.
+                    let interaction = AVCaptureEventInteraction { [weak self] event in
+                        if event.phase == .ended {
+                            self?.notifyListeners("onVolumeButton", data: [:])
+                        }
+                    }
+                    interaction.isEnabled = true
+                    webView.addInteraction(interaction)
+                    self.volumeInteraction = interaction
+                }
+            } else if let interaction = self.volumeInteraction as? AVCaptureEventInteraction {
+                webView.removeInteraction(interaction)
+                self.volumeInteraction = nil
+            }
+            call.resolve(["supported": true])
+        }
     }
 
     @objc func toggleFlash(_ call: CAPPluginCall) {
